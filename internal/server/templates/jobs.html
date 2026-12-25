@@ -87,7 +87,7 @@
       <p class="muted">{{T "New backups of that job are copied from its storage to the storage target selected above. Only data that is not there yet is transferred, and the copy keeps its own retention below — for example 7 daily on the NAS and 12 monthly in the cloud."}}</p>
       {{template "copy_agent" .Data.Form}}
     </div>
-    <div data-jobkind="image" hidden>
+    <div data-jobkind="image" hidden><label>Исключения VSS для образа Windows <small>Один путь в строке. Файл C:\pagefile.sys или папка C:\Temp\ (включая вложенные). Допускается C:\Temp\*.* /s. Windows применяет правила ко всем теневым копиям во время создания снимка, без гарантии удаления.</small><textarea name="image_files" class="mono" rows="6"></textarea></label>
       <p class="muted" id="group-image-note" hidden>{{T "Disk image"}} — {{T "all internal disks of every Windows agent"}}</p>
       <label data-single-agent>{{T "Disks of the selected agent"}} <small>{{T "tick a whole disk or only some partitions"}}</small></label>
       <input type="hidden" name="image_exclude_form" value="1" data-single-agent>

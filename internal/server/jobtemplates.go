@@ -144,7 +144,7 @@ func (t *JobTemplate) check() error {
 	case JobSystem:
 		t.Paths = []string{"/"}
 	case JobImage:
-		t.Paths, t.Excludes = []string{}, []string{}
+		t.Paths = []string{}
 	default:
 		return errors.New("only files, Linux system and all-disks image jobs can be templates: the sources of other jobs belong to one machine")
 	}

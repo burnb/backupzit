@@ -306,7 +306,12 @@ func (s *Store) UpdateJob(ctx context.Context, j Job) error {
 		j.ImageDisk, j.ImagePartitions = old.ImageDisk, old.ImagePartitions
 	}
 	switch j.Kind {
-	case JobImage, JobCopy:
+	case JobImage:
+		j.Paths = old.Paths
+		if j.Excludes == nil {
+			j.Excludes = old.Excludes
+		}
+	case JobCopy:
 		j.Paths, j.Excludes = old.Paths, old.Excludes
 	}
 	if j.Kind == JobCopy {
@@ -670,6 +675,9 @@ func (s *Server) handleJobEdit(w http.ResponseWriter, r *http.Request, _ string)
 	case JobVM:
 		j.Paths, j.Excludes = vmFormSelection(r)
 	case JobImage:
+		if r.Form.Has("image_files") {
+			j.Excludes = append([]string{}, lines(r.FormValue("image_files"))...)
+		}
 		// Another disk for an image job of one disk (#113): chosen from the
 		// agent's disk list and named by its key from now on.
 		if d, err := strconv.Atoi(r.FormValue("image_disk_choice")); err == nil && old.ImageDisk != nil && *old.ImageDisk != imaging.AllDisks && d >= 0 {

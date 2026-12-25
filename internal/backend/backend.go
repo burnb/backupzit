@@ -110,6 +110,9 @@ func Open(ctx context.Context, location string, opts Options) (Backend, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse s3 url: %w", err)
 		}
+		if strings.Contains(strings.SplitN(strings.TrimPrefix(u.Path, "/"), "/", 2)[0], "+") {
+			return openSplit(ctx, u, opts)
+		}
 		return OpenS3(ctx, u, opts)
 	case strings.HasPrefix(location, "smb://"):
 		u, err := url.Parse(location)

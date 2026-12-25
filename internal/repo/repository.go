@@ -103,6 +103,7 @@ type Repository struct {
 	aead cipher.AEAD
 
 	mu             sync.Mutex
+	metaPack       *packBuilder
 	pack           *packBuilder
 	pending        map[BlobHandle]struct{}
 	unindexed      []indexPack // packs uploaded since the last index write
@@ -192,6 +193,13 @@ func Init(ctx context.Context, be backend.Backend, opts ...Option) (*Repository,
 		return nil, errors.New("repository already initialized at " + be.Location())
 	} else if !errors.Is(err, backend.ErrNotFound) {
 		return nil, err
+	}
+	if s := backend.SplitOf(be); s != nil {
+		if _, err := s.Cold.Size(ctx, "config"); err == nil {
+			return nil, errors.New("existing repository in DATA: use glacier --migrate before writing")
+		} else if !errors.Is(err, backend.ErrNotFound) {
+			return nil, err
+		}
 	}
 	// A repository whose config is lost or unreadable still holds data: a new
 	// config would add a new master key and chunker polynomial next to it, and
@@ -388,6 +396,9 @@ func newRepository(be backend.Backend, cfg Config, polStr string, key []byte) (*
 		uploads:    backend.UploadConcurrency(be),
 		maxReads:   backend.ReadConcurrency(be),
 		upReady:    map[uint64]uploadedPack{},
+	}
+	if backend.SplitOf(be) != nil {
+		r.metaPack = &packBuilder{size: cfg.PackSize}
 	}
 	r.upDone = sync.NewCond(&r.mu)
 	r.upStop, r.upCancel = context.WithCancel(context.Background())
@@ -599,32 +610,52 @@ func (r *Repository) SaveBlob(ctx context.Context, t BlobType, data []byte) (ID,
 		stored, rawLen = data, 0
 	}
 	stored = r.seal(stored)
-	r.pack.add(t, id, stored, rawLen)
+	p := r.builder(t)
+	p.add(t, id, stored, rawLen)
 	r.pending[h] = struct{}{}
 	r.stats.NewBlobs++
 	r.stats.RawBytes += uint64(len(data))
 	r.stats.StoredBytes += uint64(len(stored))
 
-	if r.pack.len() >= r.cfg.PackSize {
-		if err := r.flushPackLocked(ctx); err != nil {
+	if p.len() >= r.cfg.PackSize {
+		if err := r.flushBuilder(ctx, p); err != nil {
 			return id, true, err
 		}
 	}
 	return id, true, nil
 }
 
+func (r *Repository) builder(t BlobType) *packBuilder {
+	if r.metaPack != nil && t != DataBlob {
+		return r.metaPack
+	}
+	return r.pack
+}
 func (r *Repository) flushPackLocked(ctx context.Context) error {
+	if r.metaPack != nil {
+		if err := r.flushBuilder(ctx, r.metaPack); err != nil {
+			return err
+		}
+	}
+	return r.flushBuilder(ctx, r.pack)
+}
+func (r *Repository) flushBuilder(ctx context.Context, p *packBuilder) error {
 	if r.upErr != nil {
 		return r.upErr
 	}
-	if len(r.pack.blobs) == 0 {
+	if len(p.blobs) == 0 {
 		return nil
 	}
-	data, blobs, err := r.pack.finish(r.seal)
+	data, blobs, err := p.finish(r.seal)
 	if err != nil {
 		return err
 	}
-	r.pack = &packBuilder{size: r.cfg.PackSize}
+	if p == r.metaPack {
+		ctx = backend.WithMetadataPack(ctx)
+		r.metaPack = &packBuilder{size: r.cfg.PackSize}
+	} else {
+		r.pack = &packBuilder{size: r.cfg.PackSize}
+	}
 	// Wait for a free upload slot (Wait releases mu meanwhile, so other
 	// writers keep filling the next pack).
 	slots := max(r.uploads, 1)

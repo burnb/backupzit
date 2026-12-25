@@ -1,0 +1,16 @@
+package main
+import("context";"fmt";"time";"github.com/max-zit/backupzit/internal/backend";"github.com/max-zit/backupzit/internal/repo")
+func main(){
+ check:=func(e error){if e!=nil{panic(e)}}
+ ctx:=context.Background()
+ b,e:=backend.OpenLocal("../old-image");check(e)
+ r,e:=repo.Init(ctx,b,repo.Password("fixture"));check(e)
+ defer r.Close()
+ id,_,e:=r.SaveBlob(ctx,repo.DataBlob,[]byte("windows image block 0.80.0"));check(e);check(r.Flush(ctx))
+ m,e:=r.SaveBlockMap(ctx,[]repo.ID{id});check(e)
+ tree,e:=r.SaveTree(ctx,&repo.Tree{});check(e)
+ _,_,e=r.SaveBlob(ctx,repo.DataBlob,[]byte("mixed pack"));check(e)
+ check(r.Flush(ctx))
+ sn:=&repo.Snapshot{Tree:tree,Hostname:"legacy-image",Time:time.Now(),Images:[]repo.DiskImage{{Head:id,Partitions:[]repo.PartitionImage{{Included:true,Blocks:1,Maps:m}}}}}
+ sid,e:=r.SaveSnapshot(ctx,sn);check(e);fmt.Println("v0.80.0 encrypted image",sid)
+}

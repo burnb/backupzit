@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/max-zit/backupzit/internal/api"
+	"github.com/max-zit/backupzit/internal/backend"
 	"github.com/max-zit/backupzit/internal/fsutil"
 	"github.com/max-zit/backupzit/internal/imaging"
 	"github.com/max-zit/backupzit/internal/repo"
@@ -732,6 +733,9 @@ func (s *Store) checkJob(ctx context.Context, j *Job) error {
 		}
 		j.ImageDisk, j.ImagePartitions = nil, nil
 	case JobImage:
+		if _, err := imaging.ImageExclusions(j.Excludes); err != nil {
+			return err
+		}
 		if j.ImageDisk == nil {
 			return errors.New("choose a disk to image")
 		}
@@ -991,6 +995,9 @@ func (s *Store) DeleteJob(ctx context.Context, id int64) error {
 // repoURL is the repository location of an agent on a target: every agent
 // gets its own repository below the target's base location.
 func repoURL(t Target, a Agent) string {
+	if a.RepoDir != "" && a.RepoDir == backend.SplitRoot(t.URL) {
+		return t.URL
+	}
 	if t.Kind == "local" {
 		return strings.TrimRight(t.URL, `/\`) + "/" + a.RepoDir
 	}

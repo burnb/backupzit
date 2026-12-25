@@ -1186,7 +1186,15 @@ func (s *Server) handleTargetCreate(w http.ResponseWriter, r *http.Request, _ st
 		AgentsOnly:   r.FormValue("agents_only") == "on",
 	}
 	if t.Kind == "s3" {
-		u, err := s3Location(r.FormValue("s3_endpoint"), r.FormValue("s3_bucket"), r.FormValue("s3_prefix"), r.FormValue("s3_http") == "on")
+		bucket := strings.TrimSpace(r.FormValue("s3_bucket"))
+		if cold := strings.TrimSpace(r.FormValue("s3_glacier")); cold != "" {
+			if bucket == "" || bucket == cold || strings.ContainsAny(bucket+cold, "+/ #%?") || r.FormValue("s3_immutable") == "on" {
+				redirectErr(w, r, "/targets", errors.New("use distinct metadata and Glacier buckets without Object Lock"))
+				return
+			}
+			bucket += "+" + cold
+		}
+		u, err := s3Location(r.FormValue("s3_endpoint"), bucket, r.FormValue("s3_prefix"), r.FormValue("s3_http") == "on")
 		if err != nil {
 			redirectErr(w, r, "/targets", err)
 			return
@@ -1460,6 +1468,7 @@ func (s *Server) handleJobCreate(w http.ResponseWriter, r *http.Request, _ strin
 		job.Paths, job.Excludes = vmFormSelection(r)
 	}
 	if job.Kind == JobImage {
+		job.Excludes = lines(r.FormValue("image_files"))
 		if d, err := strconv.Atoi(r.FormValue("image_disk")); err == nil {
 			job.ImageDisk = &d
 			if d != imaging.AllDisks {

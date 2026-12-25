@@ -343,6 +343,16 @@ func (s *Server) toAPIRun(ctx context.Context, run *Run) (*api.Run, error) {
 			return nil, err
 		}
 	case api.KindImageBackup:
+		if len(run.Excludes) > 0 {
+			a, e := s.store.GetAgent(ctx, run.AgentID)
+			if e != nil {
+				return nil, e
+			}
+			if !strings.Contains(a.Version, "-glacier") {
+				return nil, fmt.Errorf("image exclusions require the BackupZit Glacier Windows agent on %s", a.Hostname)
+			}
+			ar.Excludes = run.Excludes
+		}
 		s.addRetention(ctx, run, ar)
 		if run.ImageDisk != nil {
 			ar.ImageDisk = *run.ImageDisk

@@ -120,6 +120,9 @@ func Create(paths []string, timeout time.Duration, onErr ErrorHandler) (*Set, er
 func CreateVolumes(volumes []string, timeout time.Duration, onErr ErrorHandler) *Set {
 	createMu.Lock()
 	defer createMu.Unlock()
+	return createVolumes(volumes, timeout, onErr)
+}
+func createVolumes(volumes []string, timeout time.Duration, onErr ErrorHandler) *Set {
 	s := &Set{snaps: map[string]string{}}
 	var list []string
 	seen := map[string]bool{}

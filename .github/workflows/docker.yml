@@ -27,7 +27,7 @@ jobs:
     name: Build and publish
     # Not for the testing channel release, nor for test builds of branches (v*-lto.N,
     # v*-gws.N: Linux packages only, no container image).
-    if: github.event_name == 'workflow_dispatch' || (github.event.release.tag_name != 'testing' && !contains(github.event.release.tag_name, '-lto') && !contains(github.event.release.tag_name, '-gws'))
+    if: github.repository == 'Max-Zit/backupzit' && (github.event_name == 'workflow_dispatch' || (github.event.release.tag_name != 'testing' && !contains(github.event.release.tag_name, '-lto') && !contains(github.event.release.tag_name, '-gws')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

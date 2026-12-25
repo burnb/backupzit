@@ -49,14 +49,15 @@ func (a *Agent) imageBackup(ctx context.Context, run api.Run) api.RunResult {
 	}
 	var notes []string
 	sn, err := imaging.Backup(ctx, r, imaging.BackupOptions{
-		Disk:       run.ImageDisk,
-		Key:        jobDiskFromAPI(run.ImageDiskKey),
-		Partitions: run.ImagePartitions,
-		Exclude:    exclude,
-		Notes:      func(s string) { notes = append(notes, s) },
-		VSS:        a.VSS,
-		Version:    a.version,
-		Tags:       []string{fmt.Sprintf("run:%d", run.ID), jobTag(run.JobID)},
+		Disk:           run.ImageDisk,
+		Key:            jobDiskFromAPI(run.ImageDiskKey),
+		Partitions:     run.ImagePartitions,
+		Exclude:        exclude,
+		FileExclusions: run.Excludes,
+		Notes:          func(s string) { notes = append(notes, s) },
+		VSS:            a.VSS,
+		Version:        a.version,
+		Tags:           []string{fmt.Sprintf("run:%d", run.ID), jobTag(run.JobID)},
 		Progress: func(done, total uint64) {
 			a.progress(ctx, done, total, 0)
 			if time.Since(lastLog) > time.Minute {

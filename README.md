@@ -1,5 +1,7 @@
 # BackupZit — open-source, self-hosted backup software
 
+> **Glacier fork** · [Руководство и миграция](GLACIER-RU.md) · [Сборки Windows и Linux](https://github.com/burnb/backupzit/releases) · Docker `ghcr.io/burnb/backupzit:0.81.1-glacier1`. Ниже приведена документация оригинального проекта.
+
 [![Latest release](https://img.shields.io/github/v/release/Max-Zit/backupzit?label=release)](https://github.com/Max-Zit/backupzit/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPLv3-blue)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/Max-Zit/backupzit/total)](https://github.com/Max-Zit/backupzit/releases)

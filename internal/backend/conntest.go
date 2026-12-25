@@ -65,6 +65,18 @@ func FreedText(location string, lockDays int, size string) string {
 // connecting is the caller's step.
 func CheckConnection(ctx context.Context, be Backend, location string, lockDays int) (ConnCheck, error) {
 	var res ConnCheck
+	if pair := SplitOf(be); pair != nil {
+		hot, err := CheckConnection(ctx, pair.Hot, pair.Hot.Location(), 0)
+		if err != nil {
+			return hot, fmt.Errorf("META: %w", err)
+		}
+		cold, err := CheckConnection(ctx, pair.Cold, pair.Cold.Location(), 0)
+		if err != nil {
+			return cold, fmt.Errorf("DATA: %w", err)
+		}
+		hot.VersioningErr = errors.Join(hot.VersioningErr, cold.VersioningErr)
+		return hot, nil
+	}
 	if ImmutableLocation(location, lockDays) {
 		res.Immutable = true
 		if _, err := be.List(ctx, "keys"); err != nil && !errors.Is(err, os.ErrNotExist) {

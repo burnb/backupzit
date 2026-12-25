@@ -1,0 +1,52 @@
+name: Glacier release
+on:
+  push:
+    tags: ['v*-glacier*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'burnb/backupzit' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      packages: write
+      contents: write
+    env:
+      IMAGE: ghcr.io/burnb/backupzit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+      - name: Test Glacier storage and build Linux and Windows binaries
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-glacier[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          go test ./internal/backend ./internal/repo ./internal/imaging ./internal/agent ./cmd/backupzit-agent -run 'Glacier|Exclusion|Split'
+          packaging/glacier/build.sh "$version" dist
+      - name: Build and smoke-test the console
+        run: |
+          docker build --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
+            -f packaging/glacier/Dockerfile -t "$IMAGE:$VERSION" dist
+          docker run --rm --network none "$IMAGE:$VERSION" --version | grep -Fx "backupzit-server $VERSION"
+      - name: Publish image and prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:glacier"
+          docker push "$IMAGE:glacier"
+          cd dist
+          sha256sum BackupZit-Glacier-amd64.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+            --title "BackupZit $VERSION (amd64)" \
+            --notes "Experimental, unsigned. Docker: $IMAGE:$VERSION. [Migration and Windows guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/GLACIER-RU.md)" \
+            BackupZit-Glacier-amd64.zip SHA256SUMS.txt

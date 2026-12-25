@@ -188,10 +188,13 @@ func (g *JobGroup) check() error {
 			return errors.New("enter at least one folder")
 		}
 	case JobImage:
+		if _, err := imaging.ImageExclusions(g.Excludes); err != nil {
+			return err
+		}
 		if g.Scope == GroupLinux || g.Scope == GroupMacOS {
 			return errors.New("disk images are made of Windows computers; choose all agents, all Windows agents or chosen agents")
 		}
-		g.Paths, g.Excludes = []string{}, []string{}
+		g.Paths = []string{}
 	case JobSystem:
 		if g.Scope == GroupWindows || g.Scope == GroupMacOS {
 			return errors.New("Linux system backups are made of Linux computers; choose all agents, all Linux agents or chosen agents")
@@ -548,6 +551,9 @@ func groupFromForm(r *http.Request, g JobGroup) JobGroup {
 	}
 	g.Name = r.FormValue("name")
 	g.Paths, g.Excludes = lines(r.FormValue("paths")), lines(r.FormValue("excludes"))
+	if g.Kind == JobImage {
+		g.Excludes = lines(r.FormValue("image_files"))
+	}
 	if g.Kind == JobVM {
 		g.Paths, g.Excludes = vmFormSelection(r)
 	}

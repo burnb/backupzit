@@ -19,7 +19,8 @@ import (
 
 // BackupOptions configure an image backup.
 type BackupOptions struct {
-	Disk int
+	FileExclusions []string
+	Disk           int
 	// Key names the disk and partitions by serial number or partition table
 	// ID (#113); when set, Disk and Partitions are only what the console
 	// expected, and the disk is looked up by Key.
@@ -57,6 +58,13 @@ func included(sel []int, n int) bool {
 // read from one VSS snapshot set, so the disks are consistent with each
 // other.
 func Backup(ctx context.Context, r *repo.Repository, opts BackupOptions) (*repo.Snapshot, error) {
+	rules, err := ImageExclusions(opts.FileExclusions)
+	if err != nil {
+		return nil, err
+	}
+	if len(rules) > 0 && !opts.VSS {
+		return nil, errors.New("image exclusions require VSS")
+	}
 	all, err := ListDisks()
 	if err != nil {
 		return nil, err
@@ -135,18 +143,53 @@ func Backup(ctx context.Context, r *repo.Repository, opts BackupOptions) (*repo.
 				}
 			}
 		}
+		// Do not accept exclusions for a drive we will silently read live.
+		for _, rule := range rules {
+			found := false
+			for _, d := range disks {
+				for _, p := range d.Partitions {
+					if !included(opts.Partitions, p.Number) {
+						continue
+					}
+					for _, mount := range p.MountPoints {
+						if strings.EqualFold(mount, rule[:3]) {
+							if p.VolumeGUIDPath == "" || !vssCapable(p.FileSystem) {
+								return nil, fmt.Errorf("image exclusions require VSS support on %s", mount)
+							}
+							found = true
+						}
+					}
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("exclusion drive %s is not mounted on a selected partition", rule[:2])
+			}
+		}
 		timeout := opts.VSSTimeout
 		if timeout <= 0 {
 			timeout = 5 * time.Minute
 		}
-		snaps = vss.CreateVolumes(vols, timeout, func(item string, err error) {
+		snaps, err = vss.CreateImageVolumes(vols, timeout, func(item string, err error) {
 			if item == "vss" { // one set per volume instead of one for all: still snapshots
 				addErr(item, err)
 				return
 			}
 			addErr(item, fmt.Errorf("VSS snapshot failed, reading live: %w", err))
-		})
+		}, rules)
+		if err != nil {
+			return nil, err
+		}
 		defer snaps.Close()
+		if len(rules) > 0 {
+			for _, v := range vols {
+				if _, ok := snaps.Device(v); !ok {
+					return nil, fmt.Errorf("VSS unavailable for %s with image exclusions; refusing live fallback", v)
+				}
+			}
+			if opts.Notes != nil {
+				opts.Notes(fmt.Sprintf("Requested %d VSS exclusions (Windows best effort)", len(rules)))
+			}
+		}
 	}
 
 	var total, done uint64
@@ -175,7 +218,7 @@ func Backup(ctx context.Context, r *repo.Repository, opts BackupOptions) (*repo.
 	bad := newBadReads(0)
 	for _, disk := range disks {
 		bad.setSector(disk.SectorSize)
-		img, err := imageDisk(ctx, r, disk, opts.Partitions, snaps, bad, progress, addErr, &stats)
+		img, err := imageDisk(ctx, r, disk, opts.Partitions, snaps, bad, progress, addErr, &stats, len(rules) > 0)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +261,7 @@ func Backup(ctx context.Context, r *repo.Repository, opts BackupOptions) (*repo.
 // imageDisk stores the head (partition table, boot code) and the selected
 // partitions of one disk.
 func imageDisk(ctx context.Context, r *repo.Repository, disk *Disk, parts []int, snaps *vss.Set, bad *badReads,
-	progress func(uint64), addErr func(string, error), stats *repo.SnapshotStats) (repo.DiskImage, error) {
+	progress func(uint64), addErr func(string, error), stats *repo.SnapshotStats, strict bool) (repo.DiskImage, error) {
 
 	img := repo.DiskImage{
 		Number: disk.Number, Model: disk.Model, Serial: strings.TrimSpace(disk.Serial), Size: disk.Size, SectorSize: disk.SectorSize,
@@ -249,7 +292,7 @@ func imageDisk(ctx context.Context, r *repo.Repository, disk *Disk, parts []int,
 			img.Partitions = append(img.Partitions, pi)
 			continue
 		}
-		if err := imagePartition(ctx, r, diskF, p, snaps, bad, &pi, progress, addErr); err != nil {
+		if err := imagePartition(ctx, r, diskF, p, snaps, bad, &pi, progress, addErr, strict); err != nil {
 			return img, fmt.Errorf("disk %d partition %d: %w", disk.Number, p.Number, err)
 		}
 		stats.Files++
@@ -273,7 +316,7 @@ func vssCapable(fs string) bool {
 
 // imagePartition reads one partition block by block and stores it.
 func imagePartition(ctx context.Context, r *repo.Repository, disk *os.File, p Partition, snaps *vss.Set, bad *badReads,
-	pi *repo.PartitionImage, progress func(uint64), addErr func(string, error)) error {
+	pi *repo.PartitionImage, progress func(uint64), addErr func(string, error), strict bool) error {
 
 	pi.Included = true
 	pi.BlockSize = BlockSize
@@ -286,6 +329,9 @@ func imagePartition(ctx context.Context, r *repo.Repository, disk *os.File, p Pa
 	if dev, ok := snaps.Device(p.VolumeGUIDPath); ok {
 		h, err := openDevice(dev, false)
 		if err != nil {
+			if strict {
+				return fmt.Errorf("cannot open VSS volume with exclusions: %w", err)
+			}
 			addErr(partitionLabel(*pi), fmt.Errorf("open shadow copy, reading live: %w", err))
 		} else {
 			volH, pi.Source = h, "vss"

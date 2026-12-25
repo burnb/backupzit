@@ -123,8 +123,9 @@
         <label>{{T "Region"}} <small>{{T "optional, e.g. eu-central-1"}}</small><input name="s3_region"></label>
       </div>
       <div class="row">
-        <label>{{T "Bucket"}} <input name="s3_bucket" placeholder="{{T "company-backups"}}"></label>
-        <label>{{T "Folder in bucket"}} <small>{{T "optional"}}</small><input name="s3_prefix" placeholder="{{T "backupzit"}}"></label>
+        <label>{{T "Bucket"}} (META) <input name="s3_bucket" placeholder="{{T "company-backups"}}"></label>
+        <label>Glacier (DATA) <small>Необязательно. Второй бакет для блоков данных, тот же регион и префикс. META без архивации. Без Object Lock.</small><input name="s3_glacier" placeholder="backupzit-data"></label>
+<label>{{T "Folder in bucket"}} <small>{{T "optional"}}</small><input name="s3_prefix" placeholder="{{T "backupzit"}}"></label>
       </div>
       <div class="row">
         <label>{{T "Access key"}} <input name="s3_access_key" autocomplete="off"></label>

@@ -85,6 +85,9 @@ func (a *Agent) repoScan(ctx context.Context, run api.Run) api.RunResult {
 // joinLocation is the location of folder dir in a storage location (a
 // local path or a URL).
 func joinLocation(base, dir string) string {
+	if dir != "" && dir == backend.SplitRoot(base) {
+		return base
+	}
 	if strings.Contains(base, "://") {
 		if u, err := url.Parse(base); err == nil {
 			u.Path = path.Join(u.Path, dir)

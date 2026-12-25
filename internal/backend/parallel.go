@@ -88,7 +88,7 @@ func isObjectStore(be Backend) bool {
 		be = u.Unwrap()
 	}
 	switch be.(type) {
-	case *S3, *Azure, *Hardened:
+	case *Split, *S3, *Azure, *Hardened:
 		return true
 	}
 	return false

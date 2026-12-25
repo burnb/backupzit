@@ -1,0 +1,4 @@
+services:
+  backupzit:
+    volumes:
+      - ./glacier/backupzit-server:/usr/bin/backupzit-server:ro

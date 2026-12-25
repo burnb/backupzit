@@ -23,7 +23,7 @@
     {{with $cts}}<p class="small muted">{{T "Containers (LXC)"}} · {{len $cts}}</p>{{range .}}<label class="check"><input type="checkbox" name="vms" value="{{.VMID}}" {{if has $sel (print .VMID)}}checked{{end}}> {{.Name}} ({{.VMID}})</label>{{end}}{{end}}
     {{range missingsel $sel $.Data.Guests}}<label class="check"><input type="checkbox" name="vms" value="{{.}}" checked> {{.}} <small class="muted inline">{{T "not on the host now"}}</small></label>{{end}}
     {{if not $.Data.Guests}}<p class="muted">{{T "The host has not reported its VMs yet."}}</p>{{end}}</div>
-    {{else if eq .Kind "image"}}
+    {{else if eq .Kind "image"}}<label>Исключения VSS для образа Windows <small>Один путь в строке. Файл C:\pagefile.sys или папка C:\Temp\ (включая вложенные). Допускается C:\Temp\*.* /s. Windows применяет правила ко всем теневым копиям во время создания снимка, без гарантии удаления.</small><textarea name="image_files" class="mono" rows="6">{{join .Excludes "\n"}}</textarea></label>
     {{with $.Data.ExcludeChoices}}{{template "job_image_exclude" .}}{{end}}
     {{with $.Data.JobDisk}}{{template "job_image_disk" $.Data}}{{end}}
     {{else if eq .Kind "copy"}}{{template "copy_agent" $.Data.Form}}

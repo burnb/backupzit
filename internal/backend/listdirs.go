@@ -22,6 +22,13 @@ type DirLister interface {
 // hold a repository (they have a "config" object), sorted by name.
 func RepositoryDirs(ctx context.Context, be Backend) ([]string, error) {
 	var dirs []string
+	if s := SplitOf(be); s != nil {
+		if _, e := s.Hot.Size(ctx, "config"); e == nil {
+			dirs = append(dirs, SplitRoot(s.Location()))
+		} else if !errors.Is(e, ErrNotFound) {
+			return nil, e
+		}
+	}
 	if dl, ok := be.(DirLister); ok {
 		list, err := dl.ListDirs(ctx, "")
 		if err != nil {

@@ -77,6 +77,8 @@ func cmdImageBackup(ctx context.Context, args []string) error {
 	rf := addRepoFlags(fs)
 	disk := fs.Int("disk", -1, "disk number to image (see: backupzit-agent disks)")
 	parts := fs.String("partitions", "", "comma-separated partition numbers (default: all)")
+	var rules multiFlag
+	fs.Var(&rules, "exclude", "absolute VSS file or folder (trailing backslash); repeatable")
 	noVSS := fs.Bool("no-vss", false, "read volumes live instead of from VSS snapshots")
 	allDisks := fs.Bool("all-disks", false, "image every internal disk (not USB/SD disks or mounted VHDs) into one snapshot")
 	_ = fs.Parse(args)
@@ -101,7 +103,7 @@ func cmdImageBackup(ctx context.Context, args []string) error {
 	}
 	defer unlock()
 	sn, err := imaging.Backup(ctx, r, imaging.BackupOptions{
-		Disk: *disk, Partitions: sel, VSS: !*noVSS, Version: version, Progress: progressPrinter("imaged"),
+		Disk: *disk, FileExclusions: rules, Partitions: sel, VSS: !*noVSS, Version: version, Progress: progressPrinter("imaged"),
 	})
 	if err != nil {
 		return err

@@ -24,7 +24,7 @@ import (
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
+var version = "0.81.1-glacier1"
 
 const usage = `backupzit-agent ` + "%s" + `
 
@@ -42,6 +42,7 @@ Managed mode (controlled by the BackupZit server):
 Files and folders:
   init           Create a new repository
   backup         Back up files and folders
+  glacier        plan or request Glacier retrieval, migrate an existing S3 repository
   snapshots      List snapshots
   ls             List files in a snapshot
   restore        Restore files from a snapshot
@@ -231,6 +232,8 @@ func run(ctx context.Context, args []string) error {
 		return cmdInit(ctx, rest)
 	case "backup":
 		return cmdBackup(ctx, rest)
+	case "glacier":
+		return cmdGlacier(ctx, rest)
 	case "snapshots":
 		return cmdSnapshots(ctx, rest)
 	case "ls":

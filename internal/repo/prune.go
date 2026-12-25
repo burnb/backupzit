@@ -243,6 +243,9 @@ func (r *Repository) UsedBlobs(ctx context.Context) (map[BlobHandle]bool, int, e
 // consistent if prune is interrupted: new packs and the new index are
 // written before old index files and packs are deleted.
 func (r *Repository) Prune(ctx context.Context, opts PruneOptions) (*PruneStats, error) {
+	if backend.SplitOf(r.be) != nil {
+		opts.RepackUnusedRatio = 2
+	}
 	if opts.RepackUnusedRatio <= 0 {
 		opts.RepackUnusedRatio = 0.3
 	}
@@ -356,6 +359,12 @@ func (r *Repository) Prune(ctx context.Context, opts PruneOptions) (*PruneStats,
 	for _, p := range onDisk {
 		pi := packs[p]
 		if pi == nil {
+			// A Glacier orphan must never trigger a header GET during scheduled maintenance.
+			if backend.SplitOf(r.be) != nil {
+				st.PacksUnchecked++
+				say("Glacier: leaving unindexed pack %s for offline inspection", p.Short())
+				continue
+			}
 			// Not in the index: usually what an interrupted backup left. But
 			// an index file lost or deleted by hand takes its packs out of
 			// the index too, and they may hold the only copy of data backups
