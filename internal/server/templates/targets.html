@@ -124,7 +124,7 @@
       </div>
       <div class="row">
         <label>{{T "Bucket"}} (META) <input name="s3_bucket" placeholder="{{T "company-backups"}}"></label>
-        <label>Glacier (DATA) <small>Необязательно. Второй бакет для блоков данных, тот же регион и префикс. META без архивации. Без Object Lock.</small><input name="s3_glacier" placeholder="backupzit-data"></label>
+        <label>Glacier (DATA) <small>Optional second bucket for data blocks. Use the same region and prefix. Disable archiving on META. Object Lock is unsupported.</small><input name="s3_glacier" placeholder="backupzit-data"></label>
 <label>{{T "Folder in bucket"}} <small>{{T "optional"}}</small><input name="s3_prefix" placeholder="{{T "backupzit"}}"></label>
       </div>
       <div class="row">

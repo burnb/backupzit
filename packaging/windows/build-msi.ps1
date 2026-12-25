@@ -47,6 +47,17 @@ New-Item -ItemType Directory -Force $dist, $work | Out-Null
 $msiVersion = ($Version -replace '[^0-9.].*$', '')
 if ($msiVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Version must start with major.minor.patch, got '$Version'" }
 
+# Windows Installer ignores a fourth field and nonnumeric suffixes.
+# Reserve two decimal digits for the Glacier revision within each patch.
+if ($Version -match '-glacier') {
+    if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)-glacier([1-9]\d?)$') {
+        throw "Expected major.minor.patch-glacierN with N from 1 to 99"
+    }
+    $build = [long]$Matches[3] * 100 + [int]$Matches[4]
+    if ($build -gt 65535) { throw "Glacier build exceeds Windows Installer limits" }
+    $msiVersion = "$($Matches[1]).$($Matches[2]).$build"
+}
+
 Push-Location $root
 try {
     $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"

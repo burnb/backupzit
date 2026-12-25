@@ -27,7 +27,7 @@ import (
 	"github.com/max-zit/backupzit/internal/update"
 )
 
-var version = "0.81.1-glacier3"
+var version = "0.81.1-glacier4"
 
 func main() {
 	if err := run(); err != nil {

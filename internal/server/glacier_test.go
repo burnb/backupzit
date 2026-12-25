@@ -75,7 +75,7 @@ func TestGlacierConsole(t *testing.T) {
 	if strings.Contains(page, `value="win-old"`) {
 		t.Fatal("duplicate suggestion")
 	}
-	const version = "0.81.1-glacier3"
+	const version = "0.81.1-glacier4"
 	token, _, err := e.store.CreateEnrollmentToken(ctx, time.Hour)
 	fail(err)
 	cfg, err := agent.Enroll(ctx, e.ts.URL, token, e.fp, version)
@@ -215,7 +215,7 @@ func TestGlacierStorageMigration(t *testing.T) {
 		t.Fatal("history")
 	}
 	page("GET", fmt.Sprintf("/runs/%d", run.ID), nil, fmt.Sprintf("/runs/%d/glacier", run.ID))
-	page("POST", fmt.Sprintf("/runs/%d/glacier", run.ID), url.Values{"action": {"plan"}, "disk": {"0"}}, "Данные доступны")
+	page("POST", fmt.Sprintf("/runs/%d/glacier", run.ID), url.Values{"action": {"plan"}, "disk": {"0"}}, "Data is available")
 	dest, err := backend.Open(ctx, saved.RepoURL, opts)
 	check(err)
 	destRepo, err := repo.Open(ctx, dest, repo.Password(current.RecoveryKey))
@@ -315,7 +315,7 @@ func TestGlacierSelectiveDisk(t *testing.T) {
 	frozen.Store(true)
 	form := url.Values{"disk": {"1"}, "action": {"plan"}}
 	code, _, body := admin.do("POST", path, form)
-	if code != 200 || !strings.Contains(body, "В архиве 1") || requests.Load() != 0 {
+	if code != 200 || !strings.Contains(body, "Archived objects (1)") || requests.Load() != 0 {
 		t.Fatal("plan", code)
 	}
 	form.Set("action", "retrieve")
@@ -326,17 +326,17 @@ func TestGlacierSelectiveDisk(t *testing.T) {
 	form.Set("confirm", "yes")
 	form.Set("reauth_password", "admin-pass-123")
 	code, _, body = admin.do("POST", path, form)
-	if code != 200 || !strings.Contains(body, "извлекаются 1") || requests.Load() != 1 || !strings.HasSuffix(requested.Load().(string), loc.Pack.String()) {
+	if code != 200 || !strings.Contains(body, "Retrievals in progress (1)") || requests.Load() != 1 || !strings.HasSuffix(requested.Load().(string), loc.Pack.String()) {
 		t.Fatal("wrong retrieval", code, requests.Load(), requested.Load())
 	}
 	form.Set("action", "plan")
 	code, _, body = admin.do("POST", path, form)
-	if code != 200 || !strings.Contains(body, "извлекаются 1") || requests.Load() != 1 {
+	if code != 200 || !strings.Contains(body, "Retrievals in progress (1)") || requests.Load() != 1 {
 		t.Fatal("pending")
 	}
 	frozen.Store(false)
 	code, _, body = admin.do("POST", path, form)
-	if code != 200 || !strings.Contains(body, "Данные доступны") {
+	if code != 200 || !strings.Contains(body, "Data is available") {
 		t.Fatal("still frozen")
 	}
 }
