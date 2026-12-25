@@ -2,18 +2,24 @@ name: Glacier release
 on:
   push:
     tags: ['v*-glacier*']
+    branches: [main]
+    paths: ['.github/workflows/glacier.yml', '.github/workflows/glacier-ghcr.yml']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Verify an existing Glacier release from main
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    if: github.repository == 'burnb/backupzit' && github.ref_type == 'tag'
+    if: github.repository == 'burnb/backupzit' && github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      packages: write
       contents: write
     env:
       IMAGE: ghcr.io/burnb/backupzit-glacier
@@ -42,7 +48,6 @@ jobs:
           docker save "$IMAGE:$VERSION" | gzip -1 > "backupzit-docker-$VERSION-amd64.tar.gz"
           sha256sum BackupZit-Glacier-amd64.zip *.tar.gz > SHA256SUMS.txt
       - name: Publish GitHub prerelease
-        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -54,15 +59,33 @@ jobs:
           fi
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
             BackupZit-Glacier-amd64.zip *.tar.gz SHA256SUMS.txt
-      - name: Sign in to GHCR
-        if: success() || steps.release.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        id: login
-      - name: Push image to GHCR
-        if: "!cancelled() && steps.login.outcome == 'success'"
+
+  verify:
+    needs: publish
+    if: >-
+      !cancelled() && github.repository == 'burnb/backupzit' &&
+      (needs.publish.result == 'success' ||
+      (needs.publish.result == 'skipped' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+    steps:
+      - name: Verify published assets and start the archived console
         run: |
-          docker push "$IMAGE:$VERSION"
-          docker tag "$IMAGE:$VERSION" "$IMAGE:glacier"
-          docker push "$IMAGE:glacier"
+          if [[ -z "$TAG" ]]; then
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and (.tag_name | test("^v[0-9.]+-glacier[0-9]+$")))][0].tag_name')
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-glacier[0-9]+$ ]]
+          version="${TAG#v}"
+          archive="backupzit-docker-$version-amd64.tar.gz"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$archive" -p SHA256SUMS.txt -p BackupZit-Glacier-amd64.zip
+          sha256sum --strict -c SHA256SUMS.txt
+          unzip -tq BackupZit-Glacier-amd64.zip
+          docker load -i "$archive"
+          image="ghcr.io/burnb/backupzit-glacier:$version"
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision"
+          docker run --pull never --rm --network none "$image" --version | grep -Fx "backupzit-server $version"
+          echo "Verified $TAG ($revision)" >> "$GITHUB_STEP_SUMMARY"

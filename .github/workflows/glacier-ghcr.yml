@@ -1,0 +1,65 @@
+name: Glacier GHCR
+on:
+  workflow_run:
+    workflows: ['Glacier release']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, e.g. v0.81.1-glacier2
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  registry:
+    if: >-
+      github.repository == 'burnb/backupzit' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+      IMAGE: ghcr.io/burnb/backupzit-glacier
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download and identify the published Docker archive
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and (.tag_name | test("^v[0-9.]+-glacier[0-9]+$")))][0].tag_name')
+          if [[ "$TAG" == main ]]; then TAG="$latest"; fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-glacier[0-9]+$ ]]
+          version="${TAG#v}"
+          archive="backupzit-docker-$version-amd64.tar.gz"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$archive" -p SHA256SUMS.txt
+          grep -F "  $archive" SHA256SUMS.txt | sha256sum --strict -c -
+          docker load -i "$archive"
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          test "$(docker image inspect "$IMAGE:$version" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "LATEST=$latest" >> "$GITHUB_ENV"
+      - name: Sign in to GHCR
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish and verify versioned image
+        run: |
+          set -o pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y skopeo
+          fi
+          if ! skopeo copy --retry-times 2 "docker-daemon:$IMAGE:$VERSION" "docker://$IMAGE:$VERSION" 2>&1 | tee push.log; then
+            tail -1 push.log | cut -d '?' -f1 | cut -c1-350 | sed 's/^/::error::/'
+            if grep -qi 'denied' push.log; then
+              echo "::error::GHCR denied packages:write for $GITHUB_REPOSITORY on $IMAGE. Check package Actions access and account package restrictions. The verified release archive is available."
+            fi
+            exit 1
+          fi
+          docker manifest inspect "$IMAGE:$VERSION" >/dev/null
+      - name: Update rolling tag for newest release only
+        if: env.LATEST == format('v{0}', env.VERSION)
+        run: |
+          skopeo copy "docker://$IMAGE:$VERSION" "docker://$IMAGE:glacier"
