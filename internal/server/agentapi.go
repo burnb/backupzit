@@ -280,6 +280,9 @@ func (s *Server) toAPIRun(ctx context.Context, run *Run) (*api.Run, error) {
 	if err != nil {
 		return nil, errors.New("storage target was deleted")
 	}
+	if err := s.store.checkSplitAgent(ctx, t, run.RepoURL, run.AgentID); err != nil {
+		return nil, err
+	}
 	ar := &api.Run{
 		ID:         run.ID,
 		Kind:       run.Kind,

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/max-zit/backupzit/internal/api"
+	"github.com/max-zit/backupzit/internal/backend"
 	"github.com/max-zit/backupzit/internal/imaging"
 )
 
@@ -248,6 +249,26 @@ func (s *Store) QueueImageRestore(ctx context.Context, backupRunID, agentID int6
 	}
 	if identity == nil {
 		return 0, fmt.Errorf("disk %d is not in the disk list of %s; reload the page and choose the target disk again", targetDisk, a.Hostname)
+	}
+	if b.TargetID != nil {
+		t, e := s.GetTarget(ctx, *b.TargetID)
+		if e != nil {
+			return 0, e
+		}
+		if backend.SplitRoot(t.URL) != "" {
+			if e = s.checkSplitAgent(ctx, t, b.RepoURL, agentID); e != nil {
+				return 0, e
+			}
+			if !t.AgentsOnly {
+				state, e := imageState(ctx, t, b, o.Image, false)
+				if e != nil {
+					return 0, splitError(t, e)
+				}
+				if state.Pending+state.Archived > 0 {
+					return 0, errors.New("prepare this disk in Glacier and wait for retrieval before restoring")
+				}
+			}
+		}
 	}
 	var id int64
 	err = s.db.QueryRow(ctx, `INSERT INTO runs(agent_id, job_id, kind, trigger, repo_url, target_id, snapshot_id, target_disk, keep_offline, new_hardware, driver_path, image_partitions, target_identity)

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/max-zit/backupzit/internal/glacier"
 	"github.com/max-zit/backupzit/internal/imaging/ntfsresize"
 	"github.com/max-zit/backupzit/internal/repo"
 	"golang.org/x/sys/windows"
@@ -57,6 +58,20 @@ func Restore(ctx context.Context, r *repo.Repository, sn *repo.Snapshot, opts Re
 	}
 	if target.SectorSize != img.SectorSize {
 		return nil, fmt.Errorf("target disk has %d byte sectors, image was taken from %d byte sectors", target.SectorSize, img.SectorSize)
+	}
+
+	var headID repo.ID
+	if style == StyleMBR && img.Style == StyleMBR {
+		headID = img.Head
+	}
+	var selected []*repo.PartitionImage
+	for _, w := range plan {
+		if w.Restore {
+			selected = append(selected, w.Src)
+		}
+	}
+	if err = glacier.RequireReady(ctx, r, headID, selected); err != nil {
+		return nil, err
 	}
 
 	// Plan the shrinking of NTFS partitions before the disk is touched, so

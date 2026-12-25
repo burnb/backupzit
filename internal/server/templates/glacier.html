@@ -1,0 +1,31 @@
+{{define "content"}}{{with .Data}}
+<h1>Glacier · {{.Name}}</h1>
+<div class="panel">
+<p>Исходный DATA <code>{{.Location}}</code></p>
+<p>Укажите отдельный бакет META без архивирования. Сервер использует сохранённые ключи, регион и префикс. Нужен доступ к обоим бакетам. Все репозитории этого хранилища переключаются вместе.</p>
+<form method="post" class="stack" action="/targets/{{.ID}}/glacier">
+<label>Бакет META <input name="meta" value="{{.Meta}}" required placeholder="backup-meta"></label>
+<div><button name="action" value="plan">Проверить и рассчитать объём</button> <a href="/targets">К хранилищам</a></div>
+</form>
+<p class="muted">Проверка читает доступные метаданные. Извлечение из Glacier требует отдельного подтверждения. Запросы S3 могут тарифицироваться.</p>
+{{if .Error}}<div class="flash err">{{.Error}}</div>{{end}}
+</div>
+{{if .Stages}}<div class="panel">
+<h2>META · {{.Meta}}</h2>
+<div class="table-wrap"><table>
+<tr><th>Репозиторий</th><th>Этап</th><th>Объекты</th><th>Всего</th><th>В архиве</th><th>Извлекаются</th><th>Недоступно</th></tr>
+{{range .Stages}}<tr><td>{{if .Dir}}{{.Dir}}{{else}}/{{end}}</td><td>{{.Phase}}</td><td>{{.Objects}}</td><td>{{bytes .Bytes}}</td><td>{{.Archived}}</td><td>{{.Pending}}</td><td>{{bytes .Unavailable}}</td></tr>{{end}}
+</table></div>
+{{if not .Error}}
+{{if .Ready}}<p>Метаданные доступны. Приостановите расписания, очистку и любые внешние записи. Обновите агенты и носители восстановления. Сохраните копию БД консоли. После переключения не используйте старый адрес DATA отдельно.</p>
+{{else}}<p>Сначала нужен каталог, затем карты блоков. В старых копиях некоторые объекты содержат и данные, и карты. После извлечения повторите проверку.</p>{{end}}
+{{if or .Ready .Catalog .Maps}}
+<form method="post" class="stack" action="/targets/{{.ID}}/glacier">
+<input type="hidden" name="meta" value="{{.Meta}}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>{{if .Ready}}Запись остановлена. Подтверждаю копирование метаданных и переключение хранилища.{{else}}Подтверждаю платное извлечение объектов выбранного этапа на 3 дня.{{end}}</label>
+{{template "reauth_admin" $.Me}}
+<div>{{if .Catalog}}<button name="action" value="catalog">Извлечь каталог</button>{{end}}
+{{if .Maps}}<button name="action" value="maps">Извлечь карты блоков</button>{{end}}
+{{if .Ready}}<button name="action" value="apply">Перейти на META + DATA</button>{{end}}</div>
+</form>{{end}}{{end}}</div>{{end}}
+{{end}}{{end}}

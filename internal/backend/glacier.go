@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 )
@@ -218,7 +219,8 @@ func ArchiveState(ctx context.Context, b Backend, n string, request bool, days i
 	if class == "" {
 		class = obj.StorageClass
 	}
-	if obj.Restore != nil || (class != "GLACIER" && class != "DEEP_ARCHIVE") {
+	restored := obj.Restore != nil && (obj.Restore.ExpiryTime.IsZero() || obj.Restore.ExpiryTime.After(time.Now()))
+	if restored || (class != "GLACIER" && class != "DEEP_ARCHIVE") {
 		return "ready", obj.Size, nil
 	}
 	if !request {

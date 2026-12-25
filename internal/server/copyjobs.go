@@ -133,6 +133,9 @@ func (s *Server) addCopySource(ctx context.Context, run *Run, ar *api.Run) error
 	if err != nil {
 		return errors.New("source storage target was deleted")
 	}
+	if err := s.store.checkSplitAgent(ctx, t, run.SourceRepoURL, run.AgentID); err != nil {
+		return err
+	}
 	src := targetRepository(t, run.SourceRepoURL)
 	ar.Source = &src
 	ar.SourceTag = fmt.Sprintf("job:%d", *j.SourceJobID)

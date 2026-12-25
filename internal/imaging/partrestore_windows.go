@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/max-zit/backupzit/internal/glacier"
 	"github.com/max-zit/backupzit/internal/imaging/ntfsresize"
 	"github.com/max-zit/backupzit/internal/repo"
 	"golang.org/x/sys/windows"
@@ -34,6 +35,9 @@ func RestorePartition(ctx context.Context, r *repo.Repository, sn *repo.Snapshot
 	}
 	w, err := planPartitionRestore(img, target, opts)
 	if err != nil {
+		return nil, err
+	}
+	if err = glacier.RequireReady(ctx, r, repo.ID{}, []*repo.PartitionImage{w.Src}); err != nil {
 		return nil, err
 	}
 	var old *Partition

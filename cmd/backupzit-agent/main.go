@@ -24,7 +24,7 @@ import (
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
-var version = "0.81.1-glacier2"
+var version = "0.81.1-glacier3"
 
 const usage = `backupzit-agent ` + "%s" + `
 

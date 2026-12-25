@@ -1,0 +1,19 @@
+{{define "content"}}{{with .Data}}
+<h1>Glacier · Копия #{{.ID}}</h1>
+<div class="panel">
+<p>Индекс диска {{.Disk}}. Объектов DATA для восстановления {{.State.Objects}} ({{bytes .State.Bytes}}). Объекты, доступные в META, исключены.</p>
+{{if or .State.Archived .State.Pending}}
+<p>В архиве {{.State.Archived}}, извлекаются {{.State.Pending}}. Пока недоступно {{bytes .State.Unavailable}}. После извлечения повторите проверку.</p>
+{{if .State.Archived}}{{if $.Me.Can "storage"}}
+<form method="post" action="/runs/{{.ID}}/glacier" class="stack">
+<input type="hidden" name="disk" value="{{.Disk}}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>Подтверждаю платное извлечение необходимых объектов на 3 дня.</label>
+{{template "reauth_admin" $.Me}}
+<div><button name="action" value="retrieve">Извлечь из Glacier</button></div>
+</form>{{else}}<p>Для извлечения нужны права управления хранилищем.</p>{{end}}{{end}}
+{{else}}<p>Данные доступны. Вернитесь к копии и выберите этот же диск. Запись на диск не запускалась.</p>{{end}}
+<form method="post" action="/runs/{{.ID}}/glacier" class="actions">
+<input type="hidden" name="disk" value="{{.Disk}}">
+<button name="action" value="plan">Проверить снова</button> <a href="/runs/{{.ID}}">К восстановлению</a>
+</form></div>
+{{end}}{{end}}
