@@ -72,7 +72,7 @@ func TestGlacierConsole(t *testing.T) {
 	if strings.Contains(page, `value="win-old"`) {
 		t.Fatal("duplicate suggestion")
 	}
-	const version = "0.81.1-glacier1"
+	const version = "0.81.1-glacier2"
 	token, _, err := e.store.CreateEnrollmentToken(ctx, time.Hour)
 	fail(err)
 	cfg, err := agent.Enroll(ctx, e.ts.URL, token, e.fp, version)

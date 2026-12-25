@@ -58,8 +58,7 @@ func openSplit(ctx context.Context, u *url.URL, opts Options) (Backend, error) {
 	}
 	cold, err := open(data)
 	if err != nil {
-		hot.Close()
-		return nil, err
+		return nil, errors.Join(err, hot.Close())
 	}
 	s := NewSplit(hot, cold, u.String())
 	pair, e := LoadMax(ctx, hot, "glacier-pair", 4096)

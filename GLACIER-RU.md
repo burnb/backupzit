@@ -1,4 +1,4 @@
-# BackupZit 0.81.1-glacier1
+# BackupZit 0.81.1-glacier2
 
 Неофициальная тестовая сборка для x86-64. Основана на [v0.81.1](https://github.com/Max-Zit/backupzit/tree/v0.81.1), коммит 74faddad680b52b567bf7d52081c46cac6d9e997. Изменены агент, консоль и код хранилища. Лицензия AGPLv3. Исполняемые файлы не подписаны издателем. Проверьте SHA256SUMS. Сначала используйте тестовые префиксы и отдельную базу консоли.
 
@@ -91,7 +91,7 @@ C:\Windows\Temp\*.* /s
 
 1. Разверните сборку сначала на копии инфраструктуры. Выполните штатное резервное копирование консоли и БД. Сохраните версию исходного Docker-образа и файлы Windows. Не допускайте автоматической замены модифицированных компонентов штатным релизом.
 2. Для Linux x86-64 распакуйте архив на файловую систему с правом исполнения. В каталоге Compose с сервисом backupzit можно использовать дополнительный compose.glacier.yml из комплекта. Положите файл и сервер в каталог glacier рядом с docker-compose.yml. Выдайте серверу режим 0755. Проверьте конфигурацию командой docker compose -f docker-compose.yml -f glacier/compose.glacier.yml config --quiet. Для запуска примените те же два -f с up -d --no-deps backupzit. Это пересоздаёт контейнер, новая версия может обновить БД. Встроенный каталог официальных дистрибутивов по-прежнему содержит обычные агенты.
-3. В Windows проверьте путь службы backupzit-agent, остановите её при отсутствии заданий. Сохраните исходные EXE и manifest. Замените backupzit-agent.exe, backupzit-recovery.exe и backupzit-recovery.exe.manifest в C:\Program Files\backupzit Agent с правами администратора. Запустите службу. Не удаляйте регистрацию агента. Проверьте версию 0.81.1-glacier1 в консоли. Официальное обновление или восстановление MSI может заменить эти файлы.
+3. В Windows проверьте путь службы backupzit-agent, остановите её при отсутствии заданий. Сохраните исходные EXE и manifest. Замените backupzit-agent.exe, backupzit-recovery.exe и backupzit-recovery.exe.manifest в C:\Program Files\backupzit Agent с правами администратора. Запустите службу. Не удаляйте регистрацию агента. Проверьте версию 0.81.1-glacier2 в консоли. Официальное обновление или восстановление MSI может заменить эти файлы.
 4. Для возврата остановите новые задания, верните старые EXE и запустите старый Docker-образ без override с совместимой БД и данными консоли из предобновлённой копии. Старый агент не умеет работать с двумя бакетами. После изменения облачного репозитория оставьте доступную копию этой сборки и обоих бакетов.
 
 ## Сборка из исходников
@@ -102,7 +102,7 @@ Go 1.27.5. В корне распакованных исходников
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o backupzit-server ./cmd/backupzit-server
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o backupzit-agent ./cmd/backupzit-agent
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o backupzit-agent.exe ./cmd/backupzit-agent
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-X main.version=0.81.1-glacier1' -o backupzit-recovery.exe ./cmd/backupzit-recovery
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-X main.version=0.81.1-glacier2' -o backupzit-recovery.exe ./cmd/backupzit-recovery
 go test ./internal/backend ./internal/repo ./internal/imaging ./internal/agent ./cmd/backupzit-agent
 go test ./internal/server -run TestGlacierConsole
 ~~~
@@ -111,12 +111,13 @@ go test ./internal/server -run TestGlacierConsole
 
 ## Docker из форка
 
-В сервисе backupzit используйте `image: ghcr.io/burnb/backupzit:0.81.1-glacier1` без переопределения файла сервера через compose.glacier.yml. Тег glacier обновляется при публикации. В контейнер включён модифицированный Windows CLI. Агент службы и Recovery берите из архива [тестового релиза](https://github.com/burnb/backupzit/releases/tag/v0.81.1-glacier1). Для закрытого пакета перед загрузкой требуется авторизация в GHCR с правом чтения пакета.
+В сервисе backupzit используйте `image: ghcr.io/burnb/backupzit-glacier:0.81.1-glacier2` без переопределения файла сервера через compose.glacier.yml. Тег glacier обновляется при публикации. В контейнер включён модифицированный Windows CLI. Агент службы и Recovery берите из архива [тестового релиза](https://github.com/burnb/backupzit/releases/tag/v0.81.1-glacier2). Для закрытого пакета перед загрузкой требуется авторизация в GHCR с правом чтения пакета.
+Если GHCR недоступен, скачайте из релиза Docker-архив и SHA256SUMS.txt, проверьте контрольную сумму архива и выполните `docker load -i backupzit-docker-0.81.1-glacier2-amd64.tar.gz`. Используйте указанный выше версионный тег и `docker compose up -d --pull never --no-deps backupzit` только после подготовки резервной копии и проверки на тестовой системе.
 
 Локальная сборка на Linux amd64 с Go, Python 3 и Docker из корня проекта
 
 ~~~sh
-packaging/glacier/build.sh 0.81.1-glacier1 dist
-docker build -f packaging/glacier/Dockerfile --build-arg VERSION=0.81.1-glacier1 --build-arg REVISION="$(git rev-parse HEAD)" -t backupzit:glacier dist
+packaging/glacier/build.sh 0.81.1-glacier2 dist
+docker build -f packaging/glacier/Dockerfile --build-arg VERSION=0.81.1-glacier2 --build-arg REVISION="$(git rev-parse HEAD)" -t backupzit:glacier dist
 docker run --rm --network none backupzit:glacier --version
 ~~~

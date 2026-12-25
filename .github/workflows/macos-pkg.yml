@@ -13,7 +13,7 @@ name: macOS package
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-glacier*']
   workflow_dispatch:
     inputs:
       version:

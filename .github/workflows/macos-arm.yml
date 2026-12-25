@@ -9,7 +9,7 @@ name: macOS Apple silicon
 on:
   push:
     branches: [develop]
-    tags: ['v*']
+    tags: ['v*', '!v*-glacier*']
   workflow_dispatch:
 
 permissions:

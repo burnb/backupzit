@@ -1,6 +1,7 @@
 package vss
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,7 +32,7 @@ func CreateImageVolumes(volumes []string, timeout time.Duration, onErr ErrorHand
 		defer func() {
 			if e := k.DeleteValue(name); e != nil {
 				if set != nil {
-					set.Close()
+					e = errors.Join(e, set.Close())
 					set = nil
 				}
 				err = fmt.Errorf("remove FilesNotToSnapshot value %s: %w", name, e)
